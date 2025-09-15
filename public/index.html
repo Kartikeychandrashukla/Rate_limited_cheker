@@ -1,0 +1,1602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Rate Limiter Dashboard v2.0</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+        }
+        
+        .dashboard-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            padding: 25px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .header h1 {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        /* System Stats Grid */
+        .system-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .stat-card h3 {
+            color: #555;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .stat-value {
+            font-size: 2.8rem;
+            font-weight: bold;
+            margin-bottom: 8px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .stat-label {
+            color: #777;
+            font-size: 0.95rem;
+        }
+        
+        .stat-trend {
+            font-size: 0.85rem;
+            margin-top: 8px;
+            padding: 4px 8px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+        
+        .trend-up {
+            background: rgba(76, 175, 80, 0.1);
+            color: #4CAF50;
+        }
+        
+        .trend-down {
+            background: rgba(244, 67, 54, 0.1);
+            color: #f44336;
+        }
+        
+        /* Main Content Grid */
+        .main-content {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .panel {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        .panel-title {
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        /* Simulation Controls */
+        .simulation-controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .control-group label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #555;
+        }
+        
+        .control-group select,
+        .control-group input {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            background: white;
+        }
+        
+        .control-group select:focus,
+        .control-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        /* Buttons */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        /* Charts */
+        .chart-container {
+            height: 350px;
+            position: relative;
+        }
+        
+        .small-chart {
+            height: 200px;
+        }
+        
+        /* Activity Log */
+        .activity-log {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            background: #f8f9fa;
+        }
+        
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 8px;
+            border-radius: 4px;
+            border-left: 4px solid;
+        }
+        
+        .log-success {
+            background: rgba(40, 167, 69, 0.1);
+            border-left-color: #28a745;
+            color: #155724;
+        }
+        
+        .log-warning {
+            background: rgba(255, 193, 7, 0.1);
+            border-left-color: #ffc107;
+            color: #856404;
+        }
+        
+        .log-danger {
+            background: rgba(220, 53, 69, 0.1);
+            border-left-color: #dc3545;
+            color: #721c24;
+        }
+        
+        .log-info {
+            background: rgba(32, 201, 151, 0.1);
+            border-left-color: #20c997;
+            color: #0c5460;
+        }
+        
+        .log-security {
+            background: rgba(138, 43, 226, 0.1);
+            border-left-color: #8a2be2;
+            color: #4a1a4a;
+        }
+        
+        /* API Types Grid */
+        .api-types-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .api-type-card {
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background: #f8f9fa;
+            transition: all 0.3s ease;
+        }
+        
+        .api-type-card:hover {
+            border-color: #667eea;
+            background: white;
+            transform: translateY(-2px);
+        }
+        
+        .api-type-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .api-type-name {
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .api-type-limit {
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 20px;
+            background: #667eea;
+            color: white;
+        }
+        
+        .api-type-description {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        
+        .api-type-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #888;
+        }
+        
+        .risk-badge {
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-size: 10px;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+        
+        .risk-low { background: #d4edda; color: #155724; }
+        .risk-medium { background: #fff3cd; color: #856404; }
+        .risk-high { background: #f8d7da; color: #721c24; }
+        .risk-critical { background: #d1ecf1; color: #0c5460; }
+        
+        /* Users Table */
+        .users-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        
+        .users-table th,
+        .users-table td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .users-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+            position: sticky;
+            top: 0;
+        }
+        
+        .users-table-container {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+        }
+        
+        .trust-badge {
+            padding: 4px 8px;
+            border-radius: 20px;
+            font-size: 11px;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+        
+        .trust-trusted { background: #d4edda; color: #155724; }
+        .trust-good { background: #cce5ff; color: #004085; }
+        .trust-neutral { background: #e2e3e5; color: #383d41; }
+        .trust-suspicious { background: #fff3cd; color: #856404; }
+        .trust-blocked { background: #f8d7da; color: #721c24; }
+        
+        /* Status Indicators */
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-online { background: #28a745; }
+        .status-idle { background: #ffc107; }
+        .status-offline { background: #6c757d; }
+        
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .system-stats {
+                grid-template-columns: 1fr;
+            }
+            
+            .simulation-controls {
+                grid-template-columns: 1fr;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+        }
+
+        /* Loading States */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(102, 126, 234, 0.3);
+            border-radius: 50%;
+            border-top-color: #667eea;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Header -->
+        <div class="header">
+            <h1>🛡️ Advanced Rate Limiter Dashboard</h1>
+            <p>Production-Ready Distributed Rate Limiter with Behavior Tracking & Security Detection</p>
+            <div style="margin-top: 15px;">
+                <span id="server-status" class="status-indicator status-offline"></span>
+                <span id="server-status-text">Connecting to server...</span>
+                | <span id="last-update">Never</span>
+            </div>
+        </div>
+
+        <!-- System Statistics -->
+        <div class="system-stats">
+            <div class="stat-card">
+                <h3>📊 Total Requests</h3>
+                <div class="stat-value" id="total-requests">0</div>
+                <div class="stat-label">Since server start</div>
+                <div class="stat-trend trend-up" id="requests-trend">+0% from last minute</div>
+            </div>
+            <div class="stat-card">
+                <h3>🚫 Blocked Requests</h3>
+                <div class="stat-value" id="blocked-requests">0</div>
+                <div class="stat-label" id="block-rate">0% block rate</div>
+                <div class="stat-trend trend-down" id="blocked-trend">No recent blocks</div>
+            </div>
+            <div class="stat-card">
+                <h3>👥 Active Users</h3>
+                <div class="stat-value" id="total-users">0</div>
+                <div class="stat-label">Tracked user profiles</div>
+                <div class="stat-trend trend-up" id="users-trend">+0 new users</div>
+            </div>
+            <div class="stat-card">
+                <h3>🛡️ Security Alerts</h3>
+                <div class="stat-value" id="security-alerts">0</div>
+                <div class="stat-label">Suspicious activities detected</div>
+                <div class="stat-trend trend-down" id="security-trend">System secure</div>
+            </div>
+            <div class="stat-card">
+                <h3>⚡ Server Performance</h3>
+                <div class="stat-value" id="server-uptime">0h</div>
+                <div class="stat-label" id="memory-usage">Memory: 0 MB</div>
+                <div class="stat-trend trend-up" id="performance-trend">Running smoothly</div>
+            </div>
+            <div class="stat-card">
+                <h3>🔧 Configuration</h3>
+                <div class="stat-value" id="api-types-count">0</div>
+                <div class="stat-label">API types configured</div>
+                <div class="stat-trend trend-up" id="config-trend">All features enabled</div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Panel -->
+            <div class="left-panel">
+                <!-- Simulation Controls -->
+                <div class="panel">
+                    <h2 class="panel-title">🎮 Traffic Simulation</h2>
+                    <div class="simulation-controls">
+                        <div class="control-group">
+                            <label for="api-type-select">API Type</label>
+                            <select id="api-type-select">
+                                <option value="random">Random API Types</option>
+                                <option value="login">Login API</option>
+                                <option value="payment">Payment API</option>
+                                <option value="upload">Upload API</option>
+                                <option value="search">Search API</option>
+                                <option value="ai-chat">AI Chat API</option>
+                            </select>
+                        </div>
+                        <div class="control-group">
+                            <label for="user-behavior">User Behavior</label>
+                            <select id="user-behavior">
+                                <option value="normal">Normal Users</option>
+                                <option value="aggressive">Aggressive Users</option>
+                                <option value="mixed">Mixed Behavior</option>
+                                <option value="bot">Bot-like Behavior</option>
+                            </select>
+                        </div>
+                        <div class="control-group">
+                            <label for="traffic-intensity">Traffic Intensity</label>
+                            <select id="traffic-intensity">
+                                <option value="light">Light (1-5 req/s)</option>
+                                <option value="moderate">Moderate (5-15 req/s)</option>
+                                <option value="heavy">Heavy (15-50 req/s)</option>
+                                <option value="extreme">Extreme (50+ req/s)</option>
+                            </select>
+                        </div>
+                        <div class="control-group">
+                            <label for="simulation-duration">Duration (seconds)</label>
+                            <input type="number" id="simulation-duration" value="30" min="5" max="300">
+                        </div>
+                    </div>
+                    <div class="button-group">
+                        <button class="btn btn-primary" onclick="startSimulation()">
+                            ▶️ Start Simulation
+                        </button>
+                        <button class="btn btn-secondary" onclick="stopSimulation()">
+                            ⏹️ Stop Simulation
+                        </button>
+                        <button class="btn btn-warning" onclick="runSecurityTest()">
+                            🛡️ Security Test
+                        </button>
+                        <button class="btn btn-danger" onclick="resetAllData()">
+                            🗑️ Reset Data
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Request Rate Chart -->
+                <div class="panel">
+                    <h2 class="panel-title">📈 Request Rate Over Time</h2>
+                    <div class="chart-container">
+                        <canvas id="requestRateChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="right-panel">
+                <!-- Real-time Activity Log -->
+                <div class="panel">
+                    <h2 class="panel-title">
+                        📝 Live Activity Log
+                        <button class="btn btn-secondary" onclick="clearActivityLog()" style="margin-left: auto; font-size: 12px; padding: 6px 12px;">Clear</button>
+                    </h2>
+                    <div id="activity-log" class="activity-log">
+                        <div class="log-entry log-info">
+                            [Starting] Dashboard initializing...
+                        </div>
+                    </div>
+                </div>
+
+                <!-- API Usage Distribution -->
+                <div class="panel">
+                    <h2 class="panel-title">🔄 API Usage Distribution</h2>
+                    <div class="chart-container small-chart">
+                        <canvas id="apiUsageChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Section -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <!-- Active Users -->
+            <div class="panel">
+                <h2 class="panel-title">👥 Active Users (Recent + High Volume)</h2>
+                <div class="users-table-container">
+                    <table class="users-table">
+                        <thead>
+                            <tr>
+                                <th>User ID / Activity</th>
+                                <th>Trust Level</th>
+                                <th>Score</th>
+                                <th>Requests</th>
+                                <th>Block Rate</th>
+                                <th>Risk Level</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-table-body">
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: #666;">Loading user data...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- API Types Configuration -->
+            <div class="panel">
+                <h2 class="panel-title">⚙️ Configured API Types</h2>
+                <div id="api-types-container" class="api-types-grid">
+                    <div style="text-align: center; color: #666; grid-column: 1 / -1;">
+                        Loading API configuration...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global state
+        let simulationRunning = false;
+        let charts = {};
+        let lastStats = {};
+        let updateInterval;
+        
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeCharts();
+            startDataUpdates();
+            initializeWithGuidance();
+        });
+
+        // Initialize charts
+        function initializeCharts() {
+            try {
+                // Request Rate Chart
+                const requestCtx = document.getElementById('requestRateChart');
+                if (!requestCtx) {
+                    console.error('Request rate chart canvas not found');
+                    return;
+                }
+                
+                charts.requestRate = new Chart(requestCtx.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: [],
+                        datasets: [
+                            {
+                                label: 'Successful Requests',
+                                data: [],
+                                borderColor: '#28a745',
+                                backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                                tension: 0.4,
+                                fill: true
+                            },
+                            {
+                                label: 'Blocked Requests',
+                                data: [],
+                                borderColor: '#dc3545',
+                                backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                                tension: 0.4,
+                                fill: true
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: {
+                            intersect: false,
+                            mode: 'index'
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: { display: true, text: 'Requests per Second' }
+                            },
+                            x: {
+                                title: { display: true, text: 'Time' }
+                            }
+                        },
+                        plugins: {
+                            legend: { 
+                                position: 'top',
+                                labels: {
+                                    usePointStyle: true
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // API Usage Chart
+                const apiCtx = document.getElementById('apiUsageChart');
+                if (!apiCtx) {
+                    console.error('API usage chart canvas not found');
+                    return;
+                }
+                
+                charts.apiUsage = new Chart(apiCtx.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            data: [],
+                            backgroundColor: [
+                                '#667eea', '#764ba2', '#f093fb', '#f5576c',
+                                '#4facfe', '#00f2fe', '#43e97b', '#38f9d7',
+                                '#ffecd2', '#fcb69f', '#ff8a80', '#ff9100'
+                            ],
+                            borderWidth: 2,
+                            borderColor: '#fff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { 
+                                position: 'bottom',
+                                labels: {
+                                    padding: 20,
+                                    usePointStyle: true
+                                }
+                            }
+                        }
+                    }
+                });
+                
+                addLog('📊 Charts initialized successfully', 'success');
+                
+            } catch (error) {
+                console.error('Failed to initialize charts:', error);
+                addLog('❌ Failed to initialize charts: ' + error.message, 'danger');
+            }
+        }
+
+        // Start real-time data updates
+        function startDataUpdates() {
+            updateInterval = setInterval(async () => {
+                await Promise.all([
+                    updateSystemStats(),
+                    updateUsersList(),
+                    updateApiTypes()
+                ]);
+            }, 2000); // Update every 2 seconds
+
+            // Initial load
+            updateSystemStats();
+            updateUsersList();
+            updateApiTypes();
+        }
+
+        // Update system statistics
+        async function updateSystemStats() {
+            try {
+                const response = await fetch('/admin/stats');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                
+                // Update server status
+                document.getElementById('server-status').className = 'status-indicator status-online';
+                document.getElementById('server-status-text').textContent = 'Connected';
+                document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
+                
+                // Update statistics
+                document.getElementById('total-requests').textContent = data.statistics.totalRequests.toLocaleString();
+                document.getElementById('blocked-requests').textContent = data.statistics.totalBlocked.toLocaleString();
+                document.getElementById('block-rate').textContent = data.statistics.blockRate + ' block rate';
+                document.getElementById('total-users').textContent = data.statistics.totalUsers.toLocaleString();
+                document.getElementById('security-alerts').textContent = data.statistics.securityAlerts.toLocaleString();
+                document.getElementById('server-uptime').textContent = data.system.uptimeHuman;
+                document.getElementById('memory-usage').textContent = 'Memory: ' + data.system.memory.heapUsed;
+                document.getElementById('api-types-count').textContent = data.configuration.apiTypesConfigured;
+                
+                // Update trends (simplified)
+                const requestsTrend = data.statistics.totalRequests - (lastStats.totalRequests || 0);
+                const blockedTrend = data.statistics.totalBlocked - (lastStats.totalBlocked || 0);
+                
+                if (requestsTrend > 0) {
+                    document.getElementById('requests-trend').textContent = `+${requestsTrend} new requests`;
+                    document.getElementById('requests-trend').className = 'stat-trend trend-up';
+                }
+                
+                if (blockedTrend > 0) {
+                    document.getElementById('blocked-trend').textContent = `+${blockedTrend} blocked`;
+                    document.getElementById('blocked-trend').className = 'stat-trend trend-up';
+                } else {
+                    document.getElementById('blocked-trend').textContent = 'No recent blocks';
+                    document.getElementById('blocked-trend').className = 'stat-trend trend-down';
+                }
+
+                // Update charts with real data - only if charts are initialized
+                if (charts.requestRate && charts.requestRate.data) {
+                    updateRequestRateChart(data);
+                }
+                
+                lastStats = data.statistics;
+                
+            } catch (error) {
+                console.error('Failed to fetch stats:', error);
+                document.getElementById('server-status').className = 'status-indicator status-offline';
+                document.getElementById('server-status-text').textContent = 'Connection failed';
+                
+                // Provide more detailed error information
+                let errorMessage = 'Failed to connect to server';
+                if (error.message.includes('Failed to fetch')) {
+                    errorMessage = 'Server is not running or not accessible on port 3000';
+                } else if (error.message.includes('HTTP')) {
+                    errorMessage = `Server error: ${error.message}`;
+                } else {
+                    errorMessage = `Connection error: ${error.message}`;
+                }
+                
+                addLog('❌ ' + errorMessage, 'danger');
+                
+                // If this is the first connection attempt, show help
+                if (!lastStats.totalRequests && !document.querySelector('.connection-help-shown')) {
+                    addLog('💡 Make sure the server is running with: node enhanced-server.js', 'info');
+                    addLog('🌐 Server should be accessible at http://localhost:3000', 'info');
+                    document.body.classList.add('connection-help-shown');
+                }
+            }
+        }
+
+        // Update users list
+        async function updateUsersList() {
+            try {
+                const response = await fetch('/admin/users');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                
+                const tbody = document.getElementById('users-table-body');
+                
+                if (data.users.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #666;">No active users</td></tr>';
+                    return;
+                }
+                
+                // Show a mix of user types: recent activity + high volume users
+                const recentUsers = data.users
+                    .sort((a, b) => new Date(b.lastSeen) - new Date(a.lastSeen))
+                    .slice(0, 5); // 5 most recent users
+                
+                const highVolumeUsers = data.users
+                    .filter(user => !recentUsers.find(ru => ru.userId === user.userId))
+                    .sort((a, b) => b.totalRequests - a.totalRequests)
+                    .slice(0, 5); // 5 highest volume users not in recent list
+                
+                const displayUsers = [...recentUsers, ...highVolumeUsers];
+                
+                tbody.innerHTML = displayUsers.map((user, index) => `
+                    <tr>
+                        <td>
+                            <code>${user.userId}</code>
+                            ${index < 5 ? '<span style="color: #28a745; font-size: 12px;">📍 Recent</span>' : '<span style="color: #6c757d; font-size: 12px;">📊 High Volume</span>'}
+                        </td>
+                        <td><span class="trust-badge trust-${user.trustLevel}">${user.trustLevel}</span></td>
+                        <td>${user.behaviorScore}</td>
+                        <td>${user.totalRequests}</td>
+                        <td>${user.blockRate}</td>
+                        <td><span class="risk-badge risk-${user.riskLevel}">${user.riskLevel}</span></td>
+                    </tr>
+                `).join('');
+                
+            } catch (error) {
+                console.error('Failed to load users data:', error);
+                // Don't log every user data fetch error to avoid spam
+                if (Math.random() < 0.1) { // Log only 10% of user fetch errors
+                    addLog('⚠️ Failed to load users data: ' + error.message, 'warning');
+                }
+            }
+        }
+
+        // Update API types configuration
+        async function updateApiTypes() {
+            try {
+                const response = await fetch('/admin/api-types');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                
+                const container = document.getElementById('api-types-container');
+                
+                if (data.apiTypes.length === 0) {
+                    container.innerHTML = '<div style="text-align: center; color: #666; grid-column: 1 / -1;">No API types configured</div>';
+                    return;
+                }
+                
+                container.innerHTML = data.apiTypes.slice(0, 12).map(api => `
+                    <div class="api-type-card">
+                        <div class="api-type-header">
+                            <div class="api-type-name">${api.name}</div>
+                            <div class="api-type-limit">${api.maxRequests}/${api.timeWindowMinutes}m</div>
+                        </div>
+                        <div class="api-type-description">${api.description}</div>
+                        <div class="api-type-meta">
+                            <span class="risk-badge risk-${api.riskLevel}">${api.riskLevel}</span>
+                            <span>Cost: ${api.cost}</span>
+                        </div>
+                    </div>
+                `).join('');
+                
+                // Update API type selector
+                updateApiTypeSelector(data.apiTypes);
+                
+            } catch (error) {
+                console.error('Failed to load API types:', error);
+                // Don't log every API types fetch error to avoid spam
+                if (Math.random() < 0.1) { // Log only 10% of API types fetch errors
+                    addLog('⚠️ Failed to load API types: ' + error.message, 'warning');
+                }
+            }
+        }
+
+        // Update API type selector in simulation controls
+        function updateApiTypeSelector(apiTypes) {
+            const selector = document.getElementById('api-type-select');
+            const currentValue = selector.value;
+            
+            // Keep existing options and add new ones
+            const existingOptions = Array.from(selector.options).map(opt => opt.value);
+            
+            apiTypes.forEach(api => {
+                if (!existingOptions.includes(api.name)) {
+                    const option = document.createElement('option');
+                    option.value = api.name;
+                    option.textContent = `${api.name} (${api.description})`;
+                    selector.appendChild(option);
+                }
+            });
+            
+            // Restore selected value
+            selector.value = currentValue;
+        }
+
+        // Update request rate chart with real data
+        function updateRequestRateChart(data) {
+            // Check if chart exists before updating
+            if (!charts.requestRate || !charts.requestRate.data) {
+                console.warn('Request rate chart not initialized yet');
+                return;
+            }
+            
+            const chart = charts.requestRate;
+            const now = new Date().toLocaleTimeString();
+            
+            // Keep only last 20 data points
+            if (chart.data.labels.length >= 20) {
+                chart.data.labels.shift();
+                chart.data.datasets[0].data.shift();
+                chart.data.datasets[1].data.shift();
+            }
+            
+            chart.data.labels.push(now);
+            
+            // Calculate rates (simplified)
+            const successfulRate = Math.max(0, (lastStats.totalRequests || 0) - (data.statistics.totalRequests - data.statistics.totalBlocked));
+            const blockedRate = Math.max(0, (lastStats.totalBlocked || 0) - data.statistics.totalBlocked);
+            
+            chart.data.datasets[0].data.push(successfulRate);
+            chart.data.datasets[1].data.push(blockedRate);
+            
+            chart.update('none');
+        }
+
+        // Simulation functions
+        async function startSimulation() {
+            if (simulationRunning) {
+                addLog('⚠️ Simulation already running - please wait for current simulation to complete', 'warning');
+                return;
+            }
+            
+            // Check server connection before starting
+            const serverConnected = document.getElementById('server-status').className.includes('status-online');
+            if (!serverConnected) {
+                addLog('⚠️ WARNING: Server is not connected!', 'warning');
+                addLog('🎭 This will be a SIMULATION ONLY (no real rate limiting)', 'warning');
+                addLog('📡 Start the server with: node enhanced-server.js', 'info');
+                addLog('', 'info'); // Empty line
+            }
+            
+            simulationRunning = true;
+            
+            const apiType = document.getElementById('api-type-select').value;
+            const behavior = document.getElementById('user-behavior').value;
+            const intensity = document.getElementById('traffic-intensity').value;
+            const duration = parseInt(document.getElementById('simulation-duration').value);
+            
+            // Clear previous simulation logs for clarity
+            addLog('', 'info'); // Empty line for separation
+            addLog('🎮 === SIMULATION STARTING ===', 'info');
+            addLog(`📋 Configuration:`, 'info');
+            addLog(`   • API Type: ${apiType} ${getApiTypeDescription(apiType)}`, 'info');
+            addLog(`   • User Behavior: ${behavior} ${getUserBehaviorDescription(behavior)}`, 'info');
+            addLog(`   • Traffic Intensity: ${intensity} ${getIntensityDescription(intensity)}`, 'info');
+            addLog(`   • Duration: ${duration} seconds`, 'info');
+            addLog(`   • Server Status: ${serverConnected ? '🟢 Connected (REAL simulation)' : '🔴 Disconnected (MOCK simulation)'}`, serverConnected ? 'success' : 'danger');
+            addLog('', 'info'); // Empty line
+            
+            // Show what to expect
+            addLog(`💡 What to expect:`, 'info');
+            if (serverConnected) {
+                if (apiType === 'random') {
+                    addLog(`   • Random API calls across different endpoints`, 'info');
+                } else {
+                    addLog(`   • Focused testing on ${apiType} API endpoint`, 'info');
+                }
+                
+                if (behavior === 'aggressive') {
+                    addLog(`   • Expect rate limiting and security alerts`, 'warning');
+                } else if (behavior === 'bot') {
+                    addLog(`   • Bot-like patterns may trigger security detection`, 'warning');
+                } else {
+                    addLog(`   • Normal user behavior should pass rate limits`, 'success');
+                }
+                
+                addLog(`   • Watch for trust level changes and behavior scores`, 'info');
+            } else {
+                addLog(`   • All requests will show as network errors`, 'warning');
+                addLog(`   • No actual rate limiting will occur`, 'warning');
+                addLog(`   • Charts and statistics won't update`, 'warning');
+                addLog(`   • This is just a UI demonstration`, 'info');
+            }
+            
+            addLog('', 'info'); // Empty line
+            addLog('🚀 Simulation starting in 2 seconds...', 'info');
+            
+            // Update button
+            const btn = event.target;
+            btn.textContent = serverConnected ? '⏳ Running REAL Simulation' : '⏳ Running MOCK Simulation';
+            btn.disabled = true;
+            
+            // Small delay to let user read the setup
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            
+            await runSimulation(apiType, behavior, intensity, duration);
+            
+            // Reset button
+            btn.textContent = '▶️ Start Simulation';
+            btn.disabled = false;
+            simulationRunning = false;
+            
+            addLog('', 'info'); // Empty line
+            addLog('✅ === SIMULATION COMPLETED ===', 'success');
+            if (serverConnected) {
+                addLog('📊 Check the charts and statistics above for results', 'info');
+                addLog('👥 Review user behavior changes in the Active Users table', 'info');
+            } else {
+                addLog('🎭 This was a mock simulation - start the server for real testing', 'warning');
+                addLog('💡 Run: node enhanced-server.js to enable real rate limiting', 'info');
+            }
+        }
+
+        // Helper functions for simulation descriptions
+        function getApiTypeDescription(apiType) {
+            const descriptions = {
+                'random': '(Tests various endpoint types)',
+                'login': '(Authentication - High security risk)',
+                'payment': '(Financial - Critical security risk)',
+                'upload': '(File operations - Resource intensive)',
+                'search': '(Query operations - High volume)',
+                'ai-chat': '(AI processing - Compute intensive)',
+                'post': '(Social content - Medium risk)',
+                'like': '(Social interactions - Low risk)',
+                'comment': '(User content - Medium risk)'
+            };
+            return descriptions[apiType] || '(Custom endpoint)';
+        }
+
+        function getUserBehaviorDescription(behavior) {
+            const descriptions = {
+                'normal': '(Typical user patterns, respects limits)',
+                'aggressive': '(Fast requests, may hit rate limits)',
+                'mixed': '(Combination of normal and aggressive)',
+                'bot': '(Automated patterns, triggers security)'
+            };
+            return descriptions[behavior] || '(Custom behavior)';
+        }
+
+        function getIntensityDescription(intensity) {
+            const descriptions = {
+                'light': '(1-5 req/s - Gentle testing)',
+                'moderate': '(5-15 req/s - Normal load)',
+                'heavy': '(15-50 req/s - Stress testing)',
+                'extreme': '(50+ req/s - Maximum pressure)'
+            };
+            return descriptions[intensity] || '(Custom intensity)';
+        }
+
+        function stopSimulation() {
+            if (!simulationRunning) {
+                addLog('⚠️ No simulation is currently running', 'warning');
+                return;
+            }
+            simulationRunning = false;
+            addLog('🛑 Simulation stopped by user', 'warning');
+            addLog('📊 Partial results available in charts and statistics', 'info');
+        }
+
+        async function runSimulation(apiType, behavior, intensity, duration) {
+            const intensityConfig = {
+                light: { minReq: 1, maxReq: 5, delay: 1000, desc: 'gentle pace' },
+                moderate: { minReq: 5, maxReq: 15, delay: 500, desc: 'steady flow' },
+                heavy: { minReq: 15, maxReq: 50, delay: 200, desc: 'high volume' },
+                extreme: { minReq: 50, maxReq: 100, delay: 100, desc: 'maximum load' }
+            };
+            
+            const config = intensityConfig[intensity];
+            const endTime = Date.now() + (duration * 1000);
+            let totalRequests = 0;
+            let blockedRequests = 0;
+            let batchCount = 0;
+            
+            addLog(`🔄 Starting ${config.desc} simulation...`, 'info');
+            
+            while (simulationRunning && Date.now() < endTime) {
+                const requestsThisBatch = Math.floor(Math.random() * (config.maxReq - config.minReq + 1)) + config.minReq;
+                batchCount++;
+                
+                addLog(`📦 Batch ${batchCount}: Sending ${requestsThisBatch} requests...`, 'info');
+                
+                const batchPromises = [];
+                for (let i = 0; i < requestsThisBatch; i++) {
+                    if (!simulationRunning) break;
+                    
+                    // Make request with small delay to spread them out
+                    const requestPromise = new Promise(resolve => {
+                        setTimeout(async () => {
+                            const result = await makeRequest(apiType, behavior);
+                            totalRequests++;
+                            if (!result.success) blockedRequests++;
+                            resolve(result);
+                        }, i * 50);
+                    });
+                    batchPromises.push(requestPromise);
+                }
+                
+                // Wait for batch to complete
+                const results = await Promise.all(batchPromises);
+                
+                // Log batch results
+                const batchBlocked = results.filter(r => !r.success).length;
+                if (batchBlocked > 0) {
+                    addLog(`   ⚠️ Batch result: ${batchBlocked}/${requestsThisBatch} requests blocked`, 'warning');
+                } else {
+                    addLog(`   ✅ Batch result: All ${requestsThisBatch} requests successful`, 'success');
+                }
+                
+                // Progress update every 5 batches
+                if (batchCount % 5 === 0) {
+                    const elapsed = Math.round((Date.now() - (endTime - duration * 1000)) / 1000);
+                    const remaining = Math.max(0, duration - elapsed);
+                    const blockRate = totalRequests > 0 ? Math.round((blockedRequests / totalRequests) * 100) : 0;
+                    
+                    addLog(`📈 Progress: ${elapsed}/${duration}s | ${totalRequests} total requests | ${blockRate}% blocked | ${remaining}s remaining`, 'info');
+                }
+                
+                await new Promise(resolve => setTimeout(resolve, config.delay));
+            }
+            
+            // Final summary
+            const finalBlockRate = totalRequests > 0 ? Math.round((blockedRequests / totalRequests) * 100) : 0;
+            addLog(``, 'info'); // Empty line
+            addLog(`📊 SIMULATION SUMMARY:`, 'info');
+            addLog(`   • Total Requests: ${totalRequests}`, 'info');
+            addLog(`   • Successful: ${totalRequests - blockedRequests}`, 'success');
+            addLog(`   • Blocked: ${blockedRequests}`, 'danger');
+            addLog(`   • Block Rate: ${finalBlockRate}%`, finalBlockRate > 30 ? 'warning' : 'info');
+            addLog(`   • Batches Processed: ${batchCount}`, 'info');
+        }
+
+        async function makeRequest(apiType, behavior) {
+            try {
+                // Determine endpoint
+                const endpoints = ['protected', 'upload', 'search', 'social'];
+                let endpoint = endpoints[Math.floor(Math.random() * endpoints.length)];
+                
+                // Determine user ID based on behavior
+                let userId;
+                const behaviorConfig = {
+                    normal: { userPool: 100, prefix: 'user' },
+                    aggressive: { userPool: 10, prefix: 'aggressive' },
+                    mixed: { userPool: 50, prefix: 'mixed' },
+                    bot: { userPool: 5, prefix: 'bot' }
+                };
+                
+                const bConfig = behaviorConfig[behavior];
+                userId = `${bConfig.prefix}_${Math.floor(Math.random() * bConfig.userPool)}`;
+                
+                // Determine API type for headers
+                let requestApiType = apiType === 'random' ? 
+                    ['login', 'payment', 'upload', 'search', 'ai-chat', 'post', 'like', 'comment'][Math.floor(Math.random() * 8)] : 
+                    apiType;
+                
+                const headers = {
+                    'X-Simulated-User': userId,
+                    'X-API-Type': requestApiType,
+                    'Content-Type': 'application/json'
+                };
+                
+                const startTime = performance.now();
+                const response = await fetch(`/api/${endpoint}`, {
+                    method: endpoint === 'upload' ? 'POST' : 'GET',
+                    headers: headers
+                });
+                
+                const responseTime = Math.round(performance.now() - startTime);
+                
+                if (response.status === 429) {
+                    const errorData = await response.json();
+                    const trustLevel = errorData.details?.user?.trustLevel || 'unknown';
+                    const behaviorScore = errorData.details?.user?.behaviorScore || 'unknown';
+                    const riskLevel = errorData.details?.user?.riskLevel || 'unknown';
+                    
+                    // Show detailed rate limit information
+                    addLog(`🚫 RATE LIMITED: ${userId.substr(0, 12)} → ${requestApiType}`, 'danger');
+                    addLog(`   📊 User Status: Trust=${trustLevel}, Score=${behaviorScore}, Risk=${riskLevel}`, 'danger');
+                    addLog(`   ⚖️ Limits: ${errorData.details?.limits?.used}/${errorData.details?.limits?.effective} used`, 'danger');
+                    
+                    if (errorData.security) {
+                        addLog(`   🛡️ Security Alert: Risk Score ${errorData.security.riskScore}`, 'security');
+                        addLog(`   🚨 Factors: ${errorData.security.factors.join(', ')}`, 'security');
+                    }
+                    
+                    // Update API usage chart
+                    updateApiUsageChart(requestApiType, false);
+                    
+                    return { success: false, blocked: true, userId, apiType: requestApiType, responseTime };
+                    
+                } else if (response.ok) {
+                    // Get user status from response headers
+                    const trustLevel = response.headers.get('X-User-Trust-Level') || 'unknown';
+                    const behaviorScore = response.headers.get('X-User-Behavior-Score') || 'unknown';
+                    const remaining = response.headers.get('X-Rate-Limit-Remaining') || 'unknown';
+                    
+                    // Log successful requests less frequently but with more detail
+                    if (Math.random() < 0.15) { // Log 15% of successful requests
+                        addLog(`✅ SUCCESS: ${userId.substr(0, 12)} → ${requestApiType} (${responseTime}ms)`, 'success');
+                        addLog(`   👤 User: Trust=${trustLevel}, Score=${behaviorScore}, Remaining=${remaining}`, 'success');
+                    }
+                    
+                    // Update API usage chart
+                    updateApiUsageChart(requestApiType, true);
+                    
+                    return { success: true, blocked: false, userId, apiType: requestApiType, responseTime };
+                    
+                } else {
+                    addLog(`⚠️ HTTP ERROR ${response.status}: ${requestApiType} by ${userId.substr(0, 12)}`, 'warning');
+                    return { success: false, blocked: false, userId, apiType: requestApiType, responseTime };
+                }
+                
+            } catch (error) {
+                addLog(`❌ NETWORK ERROR: ${error.message}`, 'danger');
+                return { success: false, blocked: false, userId: 'unknown', apiType: 'unknown', responseTime: 0 };
+            }
+        }
+
+        // Update API usage chart
+        function updateApiUsageChart(apiType, success) {
+            // Check if chart exists before updating
+            if (!charts.apiUsage || !charts.apiUsage.data) {
+                console.warn('API usage chart not initialized yet');
+                return;
+            }
+            
+            const chart = charts.apiUsage;
+            const labels = chart.data.labels;
+            const data = chart.data.datasets[0].data;
+            
+            const index = labels.indexOf(apiType);
+            if (index === -1) {
+                labels.push(apiType);
+                data.push(1);
+            } else {
+                data[index]++;
+            }
+            
+            // Keep only top 10 API types
+            if (labels.length > 10) {
+                const combined = labels.map((label, i) => ({ label, value: data[i] }))
+                    .sort((a, b) => b.value - a.value)
+                    .slice(0, 10);
+                
+                chart.data.labels = combined.map(item => item.label);
+                chart.data.datasets[0].data = combined.map(item => item.value);
+            }
+            
+            chart.update('none');
+        }
+
+        // Security test with detailed logging
+        async function runSecurityTest() {
+            addLog('', 'info'); // Empty line
+            addLog('🛡️ === SECURITY PENETRATION TEST STARTING ===', 'warning');
+            addLog('🎯 This test simulates various attack patterns to verify rate limiting effectiveness', 'warning');
+            addLog('', 'info'); // Empty line
+            
+            const securityScenarios = [
+                { 
+                    name: 'Brute Force Login Attack', 
+                    apiType: 'login', 
+                    requests: 30, 
+                    userPool: 3,
+                    description: 'Rapid login attempts from few attackers'
+                },
+                { 
+                    name: 'Payment Fraud Detection', 
+                    apiType: 'payment', 
+                    requests: 25, 
+                    userPool: 2,
+                    description: 'Suspicious payment processing attempts'
+                },
+                { 
+                    name: 'Upload Bombing Attack', 
+                    apiType: 'upload', 
+                    requests: 40, 
+                    userPool: 2,
+                    description: 'Massive file upload attempts'
+                },
+                { 
+                    name: 'API Scraping Bot', 
+                    apiType: 'search', 
+                    requests: 100, 
+                    userPool: 1,
+                    description: 'Automated data collection attempts'
+                },
+                { 
+                    name: 'Social Media Spam', 
+                    apiType: 'post', 
+                    requests: 60, 
+                    userPool: 3,
+                    description: 'Content spam and social manipulation'
+                }
+            ];
+            
+            for (const [index, scenario] of securityScenarios.entries()) {
+                addLog(`🎯 Test ${index + 1}/5: ${scenario.name}`, 'warning');
+                addLog(`   📝 ${scenario.description}`, 'info');
+                addLog(`   🔢 ${scenario.requests} requests from ${scenario.userPool} attackers`, 'info');
+                
+                const scenarioStart = Date.now();
+                let blocked = 0;
+                let successful = 0;
+                
+                const promises = [];
+                for (let i = 0; i < scenario.requests; i++) {
+                    const promise = new Promise(resolve => {
+                        setTimeout(async () => {
+                            const userId = `attacker_${Math.floor(Math.random() * scenario.userPool)}`;
+                            const result = await makeRequestWithUser(scenario.apiType, userId);
+                            if (result.blocked) blocked++;
+                            else successful++;
+                            resolve(result);
+                        }, i * 80); // Very fast requests to trigger security
+                    });
+                    promises.push(promise);
+                }
+                
+                await Promise.all(promises);
+                
+                const scenarioTime = Math.round((Date.now() - scenarioStart) / 1000);
+                const blockRate = Math.round((blocked / scenario.requests) * 100);
+                
+                addLog(`   📊 Results: ${blocked}/${scenario.requests} blocked (${blockRate}%) in ${scenarioTime}s`, 
+                       blockRate > 70 ? 'success' : blockRate > 30 ? 'warning' : 'danger');
+                
+                if (blockRate < 50) {
+                    addLog(`   ⚠️ Warning: Low block rate suggests insufficient protection!`, 'danger');
+                } else {
+                    addLog(`   ✅ Good: Rate limiter effectively blocked attack`, 'success');
+                }
+                
+                addLog('', 'info'); // Empty line between tests
+                
+                // Wait between scenarios
+                if (index < securityScenarios.length - 1) {
+                    addLog(`⏱️ Waiting 3 seconds before next test...`, 'info');
+                    await new Promise(resolve => setTimeout(resolve, 3000));
+                }
+            }
+            
+            addLog('🛡️ === SECURITY TEST COMPLETED ===', 'success');
+            addLog('📈 Check user behavior changes and trust level degradation', 'info');
+            addLog('🔍 Review the security alerts and risk scores generated', 'info');
+            addLog('📊 Monitor the charts for attack patterns and system response', 'info');
+        }
+
+        async function makeRequestWithUser(apiType, userId) {
+            try {
+                const endpoints = ['protected', 'upload', 'search', 'social'];
+                const endpoint = endpoints[Math.floor(Math.random() * endpoints.length)];
+                
+                const startTime = performance.now();
+                const response = await fetch(`/api/${endpoint}`, {
+                    method: 'GET',
+                    headers: {
+                        'X-Simulated-User': userId,
+                        'X-API-Type': apiType,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const responseTime = Math.round(performance.now() - startTime);
+                
+                if (response.status === 429) {
+                    const errorData = await response.json();
+                    if (errorData.security) {
+                        addLog(`� SECURITY ALERT: ${userId} flagged with risk score ${errorData.security.riskScore}`, 'security');
+                        if (errorData.security.factors.length > 0) {
+                            addLog(`   🔍 Detection factors: ${errorData.security.factors.join(', ')}`, 'security');
+                        }
+                    } else {
+                        addLog(`🚫 Rate limited: ${userId} on ${apiType}`, 'danger');
+                    }
+                    return { success: false, blocked: true, userId, apiType, responseTime };
+                } else {
+                    return { success: true, blocked: false, userId, apiType, responseTime };
+                }
+                
+            } catch (error) {
+                // Ignore network errors during security test
+                return { success: false, blocked: false, userId, apiType: 'unknown', responseTime: 0 };
+            }
+        }
+
+        // Initialize with helpful guidance
+        function initializeWithGuidance() {
+            addLog('🚀 Advanced Rate Limiter Dashboard v2.0 Loaded Successfully!', 'success');
+            addLog('', 'info');
+            addLog('📋 === HOW TO USE THIS DASHBOARD ===', 'info');
+            addLog('', 'info');
+            
+            addLog('🎮 TRAFFIC SIMULATION:', 'info');
+            addLog('1. Select API Type: Choose which endpoint to test', 'info');
+            addLog('   • Random: Tests across all API types', 'info');
+            addLog('   • Specific: Focuses on one endpoint (login, payment, etc.)', 'info');
+            addLog('2. User Behavior: Determines request patterns', 'info');
+            addLog('   • Normal: Respects rate limits, builds trust', 'info');
+            addLog('   • Aggressive: Fast requests, may trigger limits', 'info');
+            addLog('   • Mixed: Combination of behaviors', 'info');
+            addLog('   • Bot: Automated patterns, triggers security', 'info');
+            addLog('3. Traffic Intensity: Controls request volume', 'info');
+            addLog('4. Duration: How long to run the test', 'info');
+            addLog('', 'info');
+            
+            addLog('🛡️ SECURITY TESTING:', 'info');
+            addLog('• Click "Security Test" to simulate attack patterns', 'info');
+            addLog('• Watch for security alerts and risk scores', 'info');
+            addLog('• Observe how trust levels degrade with bad behavior', 'info');
+            addLog('• Monitor block rates and protection effectiveness', 'info');
+            addLog('', 'info');
+            
+            addLog('📊 MONITORING:', 'info');
+            addLog('• Real-time charts show request patterns', 'info');
+            addLog('• User table displays trust levels and behavior scores', 'info');
+            addLog('• System stats update every 2 seconds', 'info');
+            addLog('• Activity log shows detailed request information', 'info');
+            addLog('', 'info');
+            
+            addLog('🔧 ADMIN FEATURES:', 'info');
+            addLog('• Reset Data: Clear all rate limiting data', 'info');
+            addLog('• View API Types: See all configured endpoints', 'info');
+            addLog('• Monitor Users: Track behavior and trust levels', 'info');
+            addLog('', 'info');
+            
+            addLog('💡 TIP: Start with a Normal user simulation to see baseline behavior!', 'success');
+        }
+
+        // Reset all data
+        async function resetAllData() {
+            if (!confirm('Are you sure you want to reset ALL rate limiting data? This action cannot be undone.')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch('/admin/reset', { method: 'DELETE' });
+                const data = await response.json();
+                
+                if (data.success) {
+                    addLog('🗑️ All rate limiting data has been reset', 'warning');
+                    
+                    // Clear charts
+                    charts.requestRate.data.labels = [];
+                    charts.requestRate.data.datasets[0].data = [];
+                    charts.requestRate.data.datasets[1].data = [];
+                    charts.requestRate.update();
+                    
+                    charts.apiUsage.data.labels = [];
+                    charts.apiUsage.data.datasets[0].data = [];
+                    charts.apiUsage.update();
+                    
+                    // Update stats immediately
+                    updateSystemStats();
+                    updateUsersList();
+                    
+                } else {
+                    addLog('❌ Failed to reset data: ' + data.message, 'danger');
+                }
+            } catch (error) {
+                addLog('❌ Reset failed: ' + error.message, 'danger');
+            }
+        }
+
+        // Utility functions
+        function addLog(message, type = 'info') {
+            const log = document.getElementById('activity-log');
+            const timestamp = new Date().toLocaleTimeString();
+            
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type} fade-in`;
+            entry.innerHTML = `<strong>[${timestamp}]</strong> ${message}`;
+            
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+            
+            // Remove old entries (keep last 100)
+            while (log.children.length > 100) {
+                log.removeChild(log.firstChild);
+            }
+        }
+
+        function clearActivityLog() {
+            document.getElementById('activity-log').innerHTML = '';
+            addLog('Activity log cleared', 'info');
+        }
+
+        // Handle page visibility for efficient updates
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                if (updateInterval) {
+                    clearInterval(updateInterval);
+                }
+            } else {
+                startDataUpdates();
+            }
+        });
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', function() {
+            if (updateInterval) {
+                clearInterval(updateInterval);
+            }
+        });
+    </script>
+</body>
+</html>
